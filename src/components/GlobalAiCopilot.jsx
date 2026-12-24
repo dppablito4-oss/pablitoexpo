@@ -445,12 +445,12 @@ export default function GlobalAiCopilot() {
           ))}
           {isGenerating && (
             <div className="flex justify-start">
-              <div className="border rounded-xl p-3 rounded-tl-sm w-fit flex items-center gap-2"
+              <div role="status" className="border rounded-xl p-3 rounded-tl-sm w-fit flex items-center gap-2"
                 style={{ background: '#0f0a1e', borderColor: 'rgba(168,85,247,0.3)' }}>
-                <div className="flex gap-1">
-                  <div className="w-1.5 h-1.5 bg-fuchsia-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                  <div className="w-1.5 h-1.5 bg-fuchsia-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                  <div className="w-1.5 h-1.5 bg-fuchsia-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                <div aria-hidden="true" className="flex gap-1">
+                  <div className="w-1.5 h-1.5 bg-fuchsia-500 rounded-full motion-safe:animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                  <div className="w-1.5 h-1.5 bg-fuchsia-500 rounded-full motion-safe:animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                  <div className="w-1.5 h-1.5 bg-fuchsia-500 rounded-full motion-safe:animate-bounce" style={{ animationDelay: '300ms' }}></div>
                 </div>
                 <span className="text-[10px] text-fuchsia-400 uppercase tracking-widest">P.A.B.L.O. pensando...</span>
               </div>

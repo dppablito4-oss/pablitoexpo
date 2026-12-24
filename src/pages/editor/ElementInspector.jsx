@@ -1,12 +1,6 @@
 import { useState } from 'react';
 
-// ── Type labels ──────────────────────────────────────────────────────────────
-const TYPE_LABELS = {
-  text: '📝 Texto', image: '🖼️ Imagen', metric: '📊 Métrica',
-  timeline: '📅 Timeline', comparison: '⚖️ Comparación', formula: '🧮 Fórmula',
-  code: '💻 Código', bento: '🧩 Bento', counter: '🔢 Contador', blockquote: '💬 Cita',
-  tabs: '🗂️ Pestañas',
-};
+import { BLOCK_LABELS } from './blockLabels';
 
 // ── Shared input component ───────────────────────────────────────────────────
 function InspectorInput({ label, value, onChange, type = 'text', ...rest }) {
@@ -54,7 +48,9 @@ export default function ElementInspector({ el, onUpdate, onDuplicate, onOpenImag
       {/* Header */}
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-bold uppercase tracking-widest text-cyan-400">
-          {TYPE_LABELS[el.type] || el.type}
+          {BLOCK_LABELS[el.type] ? (
+            <><span aria-hidden="true">{BLOCK_LABELS[el.type].icon}</span> {BLOCK_LABELS[el.type].label}</>
+          ) : el.type}
         </span>
         <button onClick={onDuplicate}
           className="text-[10px] px-2 py-1 rounded bg-neutral-800 text-neutral-400 hover:text-white">
