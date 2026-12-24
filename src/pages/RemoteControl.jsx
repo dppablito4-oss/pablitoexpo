@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../config/supabase';
+import { findPresentation } from '../lib/findPresentation';
 
 export default function RemoteControl() {
   const { slug: identifier } = useParams();
@@ -15,24 +16,14 @@ export default function RemoteControl() {
   const [mode, setMode] = useState('laser'); // 'laser' o 'scroll'
 
   useEffect(() => {
+    let cancelled = false;
     const loadPresentation = async () => {
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
-      let data, error;
+      const { data, error, canonicalSlug } = await findPresentation(supabase, identifier);
+      if (cancelled) return;
 
-      if (isUUID) {
-        // Fallback for old links: Fetch by ID
-        const res = await supabase.from('presentations').select('*').eq('id', identifier).single();
-        data = res.data; error = res.error;
-        
-        // Smart Redirect to the new slug URL
-        if (!error && data && data.slug) {
-          navigate(`/remote/${data.slug}`, { replace: true });
-          return;
-        }
-      } else {
-        // Fetch by Slug
-        const res = await supabase.from('presentations').select('*').eq('slug', identifier).single();
-        data = res.data; error = res.error;
+      if (canonicalSlug) {
+        navigate(`/remote/${canonicalSlug}`, { replace: true });
+        return;
       }
 
       if (error || !data) {
@@ -45,6 +36,7 @@ export default function RemoteControl() {
     };
 
     loadPresentation();
+    return () => { cancelled = true; };
   }, [identifier, navigate]);
 
   useEffect(() => {

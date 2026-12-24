@@ -8,58 +8,11 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
+import { findPresentation } from '../../lib/findPresentation';
+import { convertNasaToSections, readPresentationSections } from '../../lib/presentationSections';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const uid = () => Math.random().toString(36).slice(2, 8);
-
-/** Converts old nasa {} format → new sections [] format */
-function migrateToSections(slidesData) {
-  if (slidesData?.sections) return slidesData.sections;
-  const n = slidesData?.nasa || {};
-  return [
-    {
-      id: `sec-${uid()}`,
-      bgImage: n.heroBgImage || 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=2072',
-      height: n.heroHeight || 100,
-      elements: [
-        { id: uid(), type: 'text', content: n.heroTitle || 'TÍTULO PRINCIPAL',
-          x: 5, y: 28, w: 90, h: 22,
-          style: { fontSize: 72, fontWeight: '900', color: '#ffffff', textAlign: 'center', textTransform: 'uppercase' } },
-        { id: uid(), type: 'text', content: n.heroSubtitle || 'Subtítulo de la presentación.',
-          x: 15, y: 56, w: 70, h: 12,
-          style: { fontSize: 22, fontWeight: '300', color: '#bbbbbb', textAlign: 'left' } },
-      ],
-    },
-    {
-      id: `sec-${uid()}`,
-      bgImage: n.aboutBgImage || '',
-      height: n.aboutHeight || 100,
-      elements: [
-        { id: uid(), type: 'text', content: n.aboutHeading || 'Misión Principal',
-          x: 5, y: 20, w: 44, h: 20,
-          style: { fontSize: 48, fontWeight: '700', color: '#ffffff' } },
-        { id: uid(), type: 'text', content: n.aboutText || 'Descripción de la misión.',
-          x: 52, y: 22, w: 43, h: 55,
-          style: { fontSize: 18, fontWeight: '300', color: '#cccccc' } },
-      ],
-    },
-    {
-      id: `sec-${uid()}`,
-      bgImage: n.statsBgImage || '',
-      height: n.statsHeight || 100,
-      elements: (n.features || [
-        { val: '100%', title: 'DATO 1', desc: 'Descripción' },
-        { val: '+24h', title: 'DATO 2', desc: 'Descripción' },
-        { val: 'MAX',  title: 'DATO 3', desc: 'Descripción' },
-      ]).map((f, i) => ({
-        id: uid(), type: 'metric',
-        val: f.val, title: f.title, desc: f.desc,
-        x: 3 + i * 32, y: 20, w: 30, h: 55,
-        style: { fontSize: 72 },
-      })),
-    },
-  ];
-}
 
 // ── Default element data ─────────────────────────────────────────────────────
 const ELEMENT_DEFAULTS = {
@@ -167,24 +120,14 @@ export default function useEditorState() {
     // Only load from DB if we haven't loaded THIS specific presentation yet
     if (hasLoadedId.current === identifier) return;
 
+    let cancelled = false;
     const load = async () => {
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
-      let data, error;
+      const { data, error, canonicalSlug } = await findPresentation(supabase, identifier);
+      if (cancelled) return;
 
-      if (isUUID) {
-        // Fallback for old links: Fetch by ID
-        const res = await supabase.from('presentations').select('*').eq('id', identifier).single();
-        data = res.data; error = res.error;
-        
-        // Smart Redirect to the new slug URL
-        if (!error && data && data.slug) {
-          navigate(`/editor/${data.slug}`, { replace: true });
-          return;
-        }
-      } else {
-        // Fetch by Slug (New Default)
-        const res = await supabase.from('presentations').select('*').eq('slug', identifier).single();
-        data = res.data; error = res.error;
+      if (canonicalSlug) {
+        navigate(`/editor/${canonicalSlug}`, { replace: true });
+        return;
       }
 
       if (error || !data) { alert('No encontrado'); navigate('/'); return; }
@@ -194,7 +137,7 @@ export default function useEditorState() {
       setCanEdit(isOwner || isEditor);
       setPresentation(data);
       
-      const secs = migrateToSections(data.slides_data);
+      const secs = readPresentationSections(data.slides_data) ?? convertNasaToSections();
       setSections(secs);
       setActiveSectionId(secs[0]?.id || null);
       setLoading(false);
@@ -204,6 +147,7 @@ export default function useEditorState() {
     if (user?.id) {
       load();
     }
+    return () => { cancelled = true; };
   }, [identifier, user?.id, user?.email, navigate]);
 
   // ── Debounced save ───────────────────────────────────────────────────────────
@@ -314,12 +258,7 @@ export default function useEditorState() {
 
   // ── AI import apply ──────────────────────────────────────────────────────────
   const handleAiApply = useCallback((data) => {
-    let newSections;
-    if (data.sections) {
-      newSections = data.sections;
-    } else {
-      newSections = migrateToSections({ nasa: data });
-    }
+    const newSections = readPresentationSections(data) ?? convertNasaToSections(data);
     pushHistory();
     setSections(newSections);
     setActiveSectionId(newSections[0]?.id || null);

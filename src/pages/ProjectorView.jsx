@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../config/supabase';
+import { findPresentation } from '../lib/findPresentation';
+import { readPresentationSections } from '../lib/presentationSections';
 import { motion, useMotionValue, useSpring } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 
@@ -26,24 +28,14 @@ export default function ProjectorView() {
   const smoothY = useSpring(laserY, { stiffness: 200, damping: 20, mass: 0.5 });
 
   useEffect(() => {
+    let cancelled = false;
     const loadPresentation = async () => {
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
-      let data, error;
+      const { data, error, canonicalSlug } = await findPresentation(supabase, identifier);
+      if (cancelled) return;
 
-      if (isUUID) {
-        // Fallback for old links: Fetch by ID
-        const res = await supabase.from('presentations').select('*').eq('id', identifier).single();
-        data = res.data; error = res.error;
-        
-        // Smart Redirect to the new slug URL
-        if (!error && data && data.slug) {
-          navigate(`/projector/${data.slug}`, { replace: true });
-          return;
-        }
-      } else {
-        // Fetch by Slug
-        const res = await supabase.from('presentations').select('*').eq('slug', identifier).single();
-        data = res.data; error = res.error;
+      if (canonicalSlug) {
+        navigate(`/projector/${canonicalSlug}`, { replace: true });
+        return;
       }
 
       if (error || !data) {
@@ -56,6 +48,7 @@ export default function ProjectorView() {
     };
 
     loadPresentation();
+    return () => { cancelled = true; };
   }, [identifier, navigate]);
 
 
@@ -103,12 +96,12 @@ export default function ProjectorView() {
     };
   }, [presentation?.id, laserX, laserY]);
 
+  const slidesData = presentation?.slides_data;
+  const rawSections = useMemo(() => readPresentationSections(slidesData) ?? [], [slidesData]);
+
   if (loading) return <div className="h-screen w-full flex items-center justify-center bg-black text-white">Sincronizando Proyector...</div>;
   if (!presentation) return null;
 
-  const slidesData = presentation.slides_data || {};
-  // Support both new sections[] format and old nasa{} format
-  let rawSections = slidesData.sections || [];
   const isGuestMode = !user && rawSections.length > 2;
   const sections = isGuestMode ? rawSections.slice(0, 2) : rawSections;
   
@@ -142,7 +135,7 @@ export default function ProjectorView() {
       <NasaWebTemplate data={{ ...slidesData, sections }} />
 
       {/* Widget IA Quiz — pasa contexto de todas las secciones */}
-      <AiQuizWidget nasaData={{ sections, ...slidesData }} user={user} />
+      <AiQuizWidget nasaData={{ ...slidesData, sections: rawSections }} user={user} />
 
       {/* Laser Virtual — oculto hasta que el celular envíe el primer evento */}
       <motion.div 
