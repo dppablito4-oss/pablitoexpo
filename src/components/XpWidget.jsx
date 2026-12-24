@@ -6,20 +6,6 @@
  */
 import { getLevelInfo, getProgressPercent, getXpForNextLevel, DEFAULT_LEVEL_THRESHOLDS, DEFAULT_RANK_NAMES } from '../lib/xpService';
 
-// Intentar importar iconos de rango personalizados
-// Si no existen aún, el fallback emoji del getLevelInfo se usa automáticamente
-const rankIcons = {};
-try {
-  rankIcons[0] = new URL('../assets/ranks/rank_0_cachimbo.png', import.meta.url).href;
-  rankIcons[1] = new URL('../assets/ranks/rank_1_aprendiz.png', import.meta.url).href;
-  rankIcons[2] = new URL('../assets/ranks/rank_2_creador.png', import.meta.url).href;
-  rankIcons[3] = new URL('../assets/ranks/rank_3_experto.png', import.meta.url).href;
-  rankIcons[4] = new URL('../assets/ranks/rank_4_patron.png', import.meta.url).href;
-  rankIcons[5] = new URL('../assets/ranks/rank_5_leyenda.png', import.meta.url).href;
-} catch {
-  // Los iconos aún no han sido subidos, se usarán emojis
-}
-
 export default function XpWidget({ xp = 0, level = 0, config = null, hp = 0 }) {
   const thresholds = config?.level_thresholds || DEFAULT_LEVEL_THRESHOLDS;
   const rankNames = config?.rank_names || DEFAULT_RANK_NAMES;
@@ -28,7 +14,6 @@ export default function XpWidget({ xp = 0, level = 0, config = null, hp = 0 }) {
   const progress = getProgressPercent(xp, thresholds);
   const nextXp = getXpForNextLevel(xp, thresholds);
   const isMaxLevel = level >= thresholds.length - 1;
-  const hasCustomIcon = rankIcons[level];
 
   return (
     <div style={{
@@ -40,15 +25,7 @@ export default function XpWidget({ xp = 0, level = 0, config = null, hp = 0 }) {
     }}>
       {/* Rango + Nivel */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-        {hasCustomIcon ? (
-          <img
-            src={rankIcons[level]}
-            alt={info.name}
-            style={{ width: '24px', height: '24px', objectFit: 'contain' }}
-            onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'inline'; }}
-          />
-        ) : null}
-        <span style={{ fontSize: '16px', display: hasCustomIcon ? 'none' : 'inline' }}>{info.emoji}</span>
+        <span aria-hidden="true" style={{ fontSize: '16px' }}>{info.emoji}</span>
         <div style={{ flex: 1 }}>
           <div style={{
             fontSize: '11px',
